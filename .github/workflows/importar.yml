@@ -1,0 +1,35 @@
+name: Importar source
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Link direto do zip
+        required: true
+permissions:
+  contents: write
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixar e extrair
+        env:
+          URL: ${{ inputs.url }}
+        run: |
+          curl -L -o src.zip "$URL"
+          mkdir tmp && unzip -q src.zip -d tmp && rm src.zip
+          if [ "$(ls -A tmp | wc -l)" -eq 1 ] && [ -d "tmp/$(ls tmp)" ]; then
+            rsync -a --exclude='.git' --exclude='.github' "tmp/$(ls tmp)/" ./
+          else
+            rsync -a --exclude='.git' --exclude='.github' tmp/ ./
+          fi
+          rm -rf tmp
+          echo "Arquivos acima de 95MB (removidos):"
+          find . -size +95M -not -path "./.git/*" -print -delete
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "Base: H-Slice+JS 0.2.4"
+          git push
